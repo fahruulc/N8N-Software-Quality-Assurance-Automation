@@ -1,0 +1,378 @@
+{
+  "name": "Software Quality Assurance",
+  "nodes": [
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f2b8a7db-2d1e-4d72-8dfd-c95d63b58335",
+              "name": "TargetURL",
+              "value": "={{ $('Telegram Trigger').item.json.message.text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -16,
+        -96
+      ],
+      "id": "c1772625-bdf4-4f27-920c-79d9f5ced857",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.TargetURL }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        208,
+        -96
+      ],
+      "id": "a19cded1-7860-4ea9-baec-d453af5c9dc4",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "pageTitle",
+              "cssSelector": "title"
+            },
+            {
+              "key": "metaDesc",
+              "cssSelector": "meta[name=\"description\"]",
+              "returnValue": "attribute",
+              "attribute": "content"
+            },
+            {
+              "key": "h1Tag",
+              "cssSelector": "h1"
+            },
+            {
+              "key": "canonicalLink",
+              "cssSelector": "link[rel=\"canonical\"]",
+              "returnValue": "attribute",
+              "attribute": "href"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        432,
+        -96
+      ],
+      "id": "d92c7486-53fb-490a-adc2-dabf96b68ea7",
+      "name": "HTML"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7dac7325-e190-4740-9319-04f290a913e5",
+              "leftValue": "={{ $('HTML').item.json.metaDesc }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "dca35114-7a96-4e5f-91e0-1f483ba2e578",
+              "leftValue": "={{ $('HTML').item.json.h1Tag }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "2f0d8fa9-50c9-4c11-8fc2-76d757e9eec4",
+              "leftValue": "={{ $('HTML').item.json.pageTitle }}",
+              "rightValue": "Untitled",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            },
+            {
+              "id": "f0e5daae-f353-4e62-b18c-ddbd35a2964d",
+              "leftValue": "={{ $('HTML').item.json.metaDesc.length }}",
+              "rightValue": 50,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            },
+            {
+              "id": "47e2de44-c7ba-4ad1-a5a0-fa8bfa9d6b63",
+              "leftValue": "={{ $json.lighthouseResult.categories.performance.score }}",
+              "rightValue": 0.8,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -48,
+        192
+      ],
+      "id": "abe5b5f0-3204-406f-a733-a9f441190291",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "chatId": "1393779039",
+        "text": "=QA FAILED: {{ $('Edit Fields').item.json.TargetURL }}  Status Audit: - Title: {{ $('HTML').item.json.pageTitle }} - H1: {{ $('HTML').item.json.h1Tag }} - Meta Desc: {{ $('HTML').item.json.metaDesc }} (Length: {{ $('HTML').item.json.metaDesc.length }})  Action: Segera perbaiki meta tag di source code Next.js!\n\n⚠️ Performance Score: {{ $json.lighthouseResult.categories.performance.score * 100 }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        320
+      ],
+      "id": "99b7d4b8-a076-4cde-bf39-1505fa657729",
+      "name": "Send When Failed",
+      "webhookId": "b698c483-74e7-432f-afe4-7f60e80cf623",
+      "credentials": {
+        "telegramApi": {
+          "id": "p7KeL7HvKDGAcZmz",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "1393779039",
+        "text": "=*SYSTEM AUDIT: AUTOMATED QA LOG*\n---------------------------------------\n*TARGET SUMMARY*\n• Env: Production\n• URL: `{{ $('Edit Fields').item.json.TargetURL }}`\n• Time: {{ $now.format('DD MMM, HH:mm') }} WIB\n\n*CONTENT INTEGRITY (SEO)*\n• Status: PASSED\n• Title Tag: `{{ $('HTML').item.json.pageTitle }}`\n• Meta Desc: `{{ $('HTML').item.json.metaDesc.slice(0, 50) }}...` ({{ $('HTML').item.json.metaDesc.length }} chars)\n• Canonical: `{{ $('HTML').item.json.canonicalLink ? $('HTML').item.json.canonicalLink : \"Empty\"}}`\n• H1 Present: Yes\n\n*CORE WEB VITALS (Technical)*\n• Overall Score: {{ Math.round($json.lighthouseResult.categories.performance.score * 100) }}/100\n• FCP (First Paint): `{{ $json.lighthouseResult.audits['first-contentful-paint'].displayValue }}`\n• LCP (Main Content): `{{ $json.lighthouseResult.audits['largest-contentful-paint'].displayValue }}`\n• TBT (Blocking Time): `{{ $json.lighthouseResult.audits['total-blocking-time'].displayValue }}`\n• CLS (Layout Shift): `{{ $json.lighthouseResult.audits['cumulative-layout-shift'].displayValue }}`\n• Speed Index: `{{ $json.lighthouseResult.audits['speed-index'].displayValue }}`\n\n*DIAGNOSTIC*\nAudit completed successfully via N8N Automation Engine.\n---------------------------------------\n*Rul Hyperthink Corporation*\n_Automated Quality Assurance System_",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        128
+      ],
+      "id": "cd140a92-3fe4-49df-8904-ea0b32d97824",
+      "name": "Send When Success",
+      "webhookId": "b698c483-74e7-432f-afe4-7f60e80cf623",
+      "credentials": {
+        "telegramApi": {
+          "id": "p7KeL7HvKDGAcZmz",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/pagespeedonline/v5/runPagespeed",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "url",
+              "value": "={{ $('Edit Fields').item.json.TargetURL }}"
+            },
+            {
+              "name": "key",
+              "value": "isi dengan API key dari google cloud console kamu"
+            },
+            {
+              "name": "strategy",
+              "value": "mobile"
+            },
+            {
+              "name": "category",
+              "value": "performance"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -288,
+        192
+      ],
+      "id": "92473a32-5c09-436f-b4e5-18736f6fceb2",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -464,
+        -96
+      ],
+      "id": "5a38b91b-8c19-4810-b983-5ed661bc84d3",
+      "name": "Telegram Trigger",
+      "webhookId": "fcc190aa-0f90-4920-aed2-ad4366e07036",
+      "credentials": {
+        "telegramApi": {
+          "id": "p7KeL7HvKDGAcZmz",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.message.from.id }}",
+        "text": "Please wait, we are processing your URL...",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -240,
+        -96
+      ],
+      "id": "a07da969-5eb1-4379-be90-e5d1887db84d",
+      "name": "Send a text message",
+      "webhookId": "7ffc1dc8-356a-4058-8489-abb38e073775",
+      "credentials": {
+        "telegramApi": {
+          "id": "p7KeL7HvKDGAcZmz",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send When Success",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send When Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send When Success": {
+      "main": [
+        []
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a text message": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1e03d473-a7d1-4a89-bf0b-a0fe345d89e6",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1ef395c969a07a12d732a84bc189542686fe9d4a4764919a762d9b2bcb909854"
+  },
+  "id": "hQWycs4RKHfOYN9l",
+  "tags": []
+}
